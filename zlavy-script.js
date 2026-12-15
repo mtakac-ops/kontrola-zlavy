@@ -41,7 +41,12 @@ javascript:(function () {
         return parseFloat(normalized);
     }
 
-    const regex = /(?:€|EUR)\s*(\d{1,3}(?:[\s.]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?)|(\d{1,3}(?:[\s.]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:€|EUR)/gi;
+    const amount = String.raw`(?<![\d.,])(?:\d{1,3}(?:[\s.]\d{3})*(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(?![\d.,])`;
+    const currency = String.raw`(?:€|\bEUR\b)`;
+    const regex = new RegExp(
+        `(?:${currency}\\s*(${amount})|(${amount})\\s*${currency})`,
+        'gi'
+    );
     const matches = Array.from(t.matchAll(regex));
 
     if (matches.length < 2) {
