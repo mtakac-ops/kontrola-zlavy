@@ -13,24 +13,29 @@ javascript:(function () {
 
         if (parts.length === 1) return parseFloat(parts[0]);
 
+        if (!normalized.includes(',') && parts.length > 1) {
+            const allThousands = parts.slice(1).every(p => /^\d{3}$/.test(p));
+            if (allThousands) {
+                const validStart = /^\d{1,3}$/.test(parts[0]);
+                if (validStart) return parseFloat(parts.join(''));
+            }
+        }
+
+        if (!normalized.includes('.') && parts.length > 1) {
+            const allThousands = parts.slice(1).every(p => /^\d{3}$/.test(p));
+            if (allThousands) {
+                const validStart = /^\d{1,3}$/.test(parts[0]);
+                if (validStart) return parseFloat(parts.join(''));
+            }
+        }
+
         const commaIndex = normalized.lastIndexOf(',');
         const dotIndex = normalized.lastIndexOf('.');
 
-        const hasComma = commaIndex >= 0;
-        const hasDot = dotIndex >= 0;
-
-        if (hasComma && hasDot) {
-            if (commaIndex > dotIndex) {
-                normalized = normalized.replace(/\./g, '').replace(',', '.');
-            } else {
-                normalized = normalized.replace(/,/g, '');
-            }
-        } else if (hasComma && normalized.split(',').length > 2) {
-            normalized = normalized.replace(/,/g, '');
-        } else if (hasDot && normalized.split('.').length > 2) {
-            normalized = normalized.replace(/\./g, '');
-        } else if (hasComma) {
-            normalized = normalized.replace(',', '.');
+        if (commaIndex > dotIndex) {
+            normalized = normalized.replace(/\./g, '').replace(',', '.');
+        } else {
+            normalized = normalized.replace(/,/g, '').replace(/\.(?=.*\.)/g, '');
         }
 
         return parseFloat(normalized);
@@ -69,61 +74,8 @@ javascript:(function () {
         return;
     }
 
-    function parsePercentCandidates(text) {
-        const candidates = [];
-        const regex = /(-?\s*\d+(?:[.,]\d+)?)\s*(?:%|percent)/gi;
-        let match;
-
-        while ((match = regex.exec(text)) !== null) {
-            const valueText = match[1].replace(',', '.').replace(/\s+/g, '');
-            const value = Math.abs(parseFloat(valueText));
-            if (!Number.isFinite(value) || value <= 0 || value >= 100) continue;
-
-            const start = Math.max(0, match.index - 35);
-            const end = Math.min(text.length, regex.lastIndex + 35);
-            const context = text.slice(start, end).toLocaleLowerCase('sk-SK');
-            const discountKeywords = /zľav|zlava|discount|sleva|ušetr|usetri|popust|zniž|zníz|off/i;
-            const unrelatedKeywords = /\bdph\b|vat|daň|dan\b|tax|marža|marza|bez dane/i;
-
-            let score = discountKeywords.test(context) ? 10 : 0;
-            if (unrelatedKeywords.test(context)) score -= 20;
-
-            if (!candidates.some(candidate => candidate.value === value)) {
-                candidates.push({ value, score });
-            } else if (score > 0) {
-                const candidate = candidates.find(item => item.value === value);
-                candidate.score = Math.max(candidate.score, score);
-            }
-        }
-
-        return candidates;
-    }
-
-    const percentCandidates = parsePercentCandidates(t);
-    const contextualCandidates = percentCandidates.filter(candidate => candidate.score > 0);
-
-    let percStr = null;
-    if (contextualCandidates.length === 1) {
-        percStr = String(contextualCandidates[0].value);
-    } else if (contextualCandidates.length > 1) {
-        const realDiscount = ((orig - curr) / orig) * 100;
-        contextualCandidates.sort((a, b) =>
-            (b.score - a.score) ||
-            (Math.abs(realDiscount - a.value) - Math.abs(realDiscount - b.value))
-        );
-        percStr = String(contextualCandidates[0].value);
-    }
-
-    if (!percStr) {
-        const choices = percentCandidates.length > 0
-            ? percentCandidates.map(candidate => candidate.value).join(', ')
-            : '';
-        percStr = prompt(
-            choices
-                ? `Našlo sa viacero percent (${choices}). Zadajte percento zľavy (napr. 20):`
-                : "V označenom texte chýba % zľavy. Zadajte percento (napr. 20):"
-        );
-    }
+    const pM = t.match(/(-?\s*\d+(?:[.,]\d+)?)\s*%/);
+    const percStr = pM ? pM[1] : prompt("V označenom texte chýba % zľavy. Zadajte percento (napr. 20):");
 
     if (!percStr) return;
 
